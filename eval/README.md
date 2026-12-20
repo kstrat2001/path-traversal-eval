@@ -29,9 +29,12 @@ Python's unittest writes no JUnit report, so the suite command carries a small
 standard-library runner (`tools/run_junit.py`). After editing it, run
 `python3 eval/build_workload.py`.
 
-The sandbox and the grader run in `python:3.13-slim`, pinned by digest in the
-workload's `image`, not in darkmux's default image. Bump the digest as a new
-fixture version.
+Under Docker the sandbox and the grader run in `python:3.13-slim`, pinned by
+digest in the workload's `image`, not in darkmux's default image. Under a
+sandbox on the host (Seatbelt, Landlock) the workload's `runtimes`
+(`{"python": "3.13"}`) has darkmux supply its own pinned Python 3.13, first on
+PATH, or refuse the run before any model loads. Bump the digest, or the
+declared version, as a new fixture version.
 
 Results claim only that a model's tests caught these planted bugs. They do
 not claim the code, or any model, is secure.
