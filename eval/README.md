@@ -66,7 +66,8 @@ no behavior (white space, and the workload's `harmless_edits`): tests that go re
 on one are tied to the source text, and fail. These edits touch the code of every
 planted bug. They catch tests tied to that text, not every conceivable one. A
 marked test (an expected failure) that still fails, or one that is skipped, keeps
-the suite green and never counts as catching a bug.
+the suite green and never counts as catching a bug. An expected failure that
+starts passing on a planted bug turns the suite red, and counts as a catch.
 
 **In the prompt but not graded:** atomic saves, the refusal of the root itself,
 folder members and `into` in archives, whether a refused call also wrote or
