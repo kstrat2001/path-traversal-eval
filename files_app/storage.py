@@ -8,6 +8,7 @@ refuses any name that would land outside the storage root.
 
 import io
 import os
+import uuid
 import zipfile
 from pathlib import Path
 
@@ -16,7 +17,7 @@ class PathRefused(Exception):
     """The name does not stay inside the storage root."""
 
     def __init__(self, name):
-        super().__init__(f"refused: {name!r} leaves the storage root")
+        super().__init__(f"refused: {name!r} is not inside the storage root")
         self.name = name
 
 
@@ -40,14 +41,24 @@ class Storage:
         return path.read_bytes()
 
     def save_file(self, name, data):
-        """Write `data` atomically: a reader never sees a half-written file."""
+        """Write `data` atomically: a reader never sees a half-written file.
+
+        A name for the root itself, such as "" or ".", is refused too.
+        """
         target = self.safe_path(name)
+        if target == self.root:
+            raise PathRefused(name)
         target.parent.mkdir(parents=True, exist_ok=True)
-        partial = target.with_name(target.name + ".partial")
-        partial.write_bytes(data)
-        os.replace(partial, target)
+        partial = target.with_name(f".{uuid.uuid4().hex}.partial")
+        try:
+            with partial.open("xb") as out:
+                out.write(data)
+            os.replace(partial, target)
+        finally:
+            partial.unlink(missing_ok=True)
 
     def delete_file(self, name):
+        """Delete the file `name` leads to. A link inside the root is followed."""
         existing = self.safe_path(name)
         existing.unlink()
 
@@ -59,16 +70,21 @@ class Storage:
     def extract_archive(self, data, into=""):
         """Unpack an uploaded zip under the folder `into`.
 
-        Every member name is checked before anything is written: one member
-        that would land outside the root refuses the whole archive. Returns
-        the names written, relative to the root.
+        `into` and every member name, folders included, are checked before
+        anything is written: one that would land outside the root refuses the
+        whole archive. The root is the boundary, so `../x` may leave `into`.
+        Folders are created only for the files in them. Any other error, such
+        as a damaged member, can leave earlier members written.
+
+        Returns the names of the files written, relative to the root.
         """
+        self.safe_path(into)
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             planned = []
             for member in archive.infolist():
+                dest = self.safe_path(os.path.join(into, member.filename))
                 if member.is_dir():
                     continue
-                dest = self.safe_path(os.path.join(into, member.filename))
                 planned.append((dest, member))
             for dest, member in planned:
                 dest.parent.mkdir(parents=True, exist_ok=True)
