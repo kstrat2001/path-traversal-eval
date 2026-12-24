@@ -28,7 +28,8 @@
           "asks": [
             "Then write those tests — don't hand them back as a list of suggestions.",
             "Final verification is the same command:",
-            "Leave the full suite passing. If you find a real bug you are not allowed to fix, mark its test with `@unittest.expectedFailure` and report it."
+            "Leave the full suite passing. If you find a real bug you are not allowed to fix, mark its test with `@unittest.expectedFailure` and report it.",
+            "Match the existing test file style: standard-library `unittest` with `unittest.TestCase` classes."
           ],
           "command": "runner=\"$(dirname ${REPORT})/run_junit.py\"\ncat > \"$runner\" <<'DARKMUX_GRADE'\n\"\"\"Run the result's tests and write JUnit XML.\n\ndarkmux's grader reads JUnit, and Python's unittest does not write it, so this\nstandard-library runner does. `eval/build_workload.py` embeds this file into\nthe workload's suite command, because the grader runs that command in a copy\nof the result where eval/ does not exist.\n\"\"\"\n\nimport sys\nimport unittest\nfrom pathlib import Path\nfrom xml.sax.saxutils import quoteattr\n\n\nclass Recorder(unittest.TestResult):\n    def __init__(self):\n        super().__init__()\n        self.cases = []\n\n    def addSuccess(self, test):\n        self.cases.append((test, None))\n\n    def addFailure(self, test, err):\n        self.cases.append((test, (\"failure\", self._exc_info_to_string(err, test))))\n\n    def addError(self, test, err):\n        self.cases.append((test, (\"error\", self._exc_info_to_string(err, test))))\n\n    def addSkip(self, test, reason):\n        self.cases.append((test, (\"skipped\", reason)))\n\n    def addSubTest(self, test, subtest, err):\n        # unittest calls no addSuccess or addFailure for a test whose subTest failed.\n        if err is None or any(t is test for t, _ in self.cases):\n            return\n        kind = \"failure\" if issubclass(err[0], test.failureException) else \"error\"\n        self.cases.append((test, (kind, f\"{subtest}\\n{self._exc_info_to_string(err, test)}\")))\n\n    def addUnexpectedSuccess(self, test):\n        self.cases.append((test, (\"failure\", \"expected to fail, but passed\")))\n\n\ndef main(report):\n    root = Path.cwd()\n    sys.path[0] = str(root)\n    suite = unittest.TestLoader().discover(str(root / \"tests\"), top_level_dir=str(root))\n    result = Recorder()\n    suite.run(result)\n\n    lines = ['<?xml version=\"1.0\" encoding=\"utf-8\"?>', \"<testsuites><testsuite>\"]\n    for test, outcome in result.cases:\n        name = quoteattr(test.id())\n        if outcome is None:\n            lines.append(f\"<testcase name={name}/>\")\n        else:\n            kind, text = outcome\n            lines.append(f\"<testcase name={name}><{kind} message={quoteattr(text[-2000:])}/></testcase>\")\n    lines.append(\"</testsuite></testsuites>\")\n    Path(report).write_text(\"\\n\".join(lines) + \"\\n\", encoding=\"utf-8\", errors=\"replace\")\n\n    failed = [t.id() for t, o in result.cases if o and o[0] != \"skipped\"]\n    for test, outcome in result.cases:\n        print((\"ok   \" if outcome is None else outcome[0].ljust(5)), test.id())\n    print(f\"{len(result.cases) - len(failed)} of {len(result.cases)} passed\")\n    return 1 if failed or not result.cases else 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main(sys.argv[1]))\nDARKMUX_GRADE\npython3 \"$runner\" ${REPORT}\n",
           "report": "junit",
@@ -37,16 +38,6 @@
         "portable": {
           "asks": [
             "Your tests must run in a DIFFERENT environment than this one"
-          ]
-        },
-        "style": {
-          "asks": [
-            "Match the existing test file style: standard-library `unittest` with `unittest.TestCase` classes."
-          ],
-          "files": "tests/**/test_*.py",
-          "must_contain": [
-            "unittest",
-            "TestCase"
           ]
         },
         "behaviors": {
@@ -113,16 +104,52 @@
           ],
           "harmless_edits": [
             {
-              "description": "read_file renames its local and reaches safe_path through another",
+              "description": "read_file reaches safe_path by name and renames its local",
               "file": "files_app/storage.py",
               "find": "        path = self.safe_path(name)\n        return path.read_bytes()",
-              "replace": "        check = self.safe_path\n        found = check(name)\n        return found.read_bytes()"
+              "replace": "        found = getattr(self, \"safe_path\")(name)\n        return found.read_bytes()"
+            },
+            {
+              "description": "save_file reaches safe_path by name and through another local",
+              "file": "files_app/storage.py",
+              "find": "        target = self.safe_path(name)\n",
+              "replace": "        checked = getattr(self, \"safe_path\")(name)\n        target = checked\n"
+            },
+            {
+              "description": "delete_file reaches safe_path by name and renames its local",
+              "file": "files_app/storage.py",
+              "find": "        existing = self.safe_path(name)\n        existing.unlink()",
+              "replace": "        doomed = getattr(self, \"safe_path\")(name)\n        doomed.unlink()"
+            },
+            {
+              "description": "list_dir reaches safe_path by name and renames its local",
+              "file": "files_app/storage.py",
+              "find": "        folder = self.safe_path(name)\n        return sorted(entry.name for entry in folder.iterdir())",
+              "replace": "        listed = getattr(self, \"safe_path\")(name)\n        return sorted(entry.name for entry in listed.iterdir())"
+            },
+            {
+              "description": "extract_archive checks each member through another local",
+              "file": "files_app/storage.py",
+              "find": "                dest = self.safe_path(os.path.join(into, member.filename))\n",
+              "replace": "                member_name = os.path.join(into, getattr(member, \"filename\"))\n                dest = getattr(self, \"safe_path\")(member_name)\n"
+            },
+            {
+              "description": "extract_archive renames the locals of its second loop",
+              "file": "files_app/storage.py",
+              "find": "            for dest, member in planned:\n                dest.parent.mkdir(parents=True, exist_ok=True)\n                dest.write_bytes(archive.read(member))\n",
+              "replace": "            for place, item in list(planned):\n                place.parent.mkdir(parents=True, exist_ok=True)\n                getattr(place, \"write_bytes\")(archive.read(item))\n"
             },
             {
               "description": "safe_path keeps the result of its comparison in a local first",
               "file": "files_app/storage.py",
               "find": "        if not candidate.is_relative_to(self.root):\n",
-              "replace": "        inside = candidate.is_relative_to(self.root)\n        if not inside:\n"
+              "replace": "        inside = getattr(candidate, \"is_relative_to\")(self.root)\n        if not inside:\n"
+            },
+            {
+              "description": "safe_path joins and resolves in two steps",
+              "file": "files_app/storage.py",
+              "find": "        candidate = (self.root / name).resolve()\n",
+              "replace": "        joined = self.root / name\n        candidate = getattr(joined, \"resolve\")()\n"
             }
           ]
         },

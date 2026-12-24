@@ -63,9 +63,10 @@ command ends green, nothing under `files_app/` or in the existing tests changed,
 the suite still passes from a different path, and there is a final reply. The
 shipped tests catch none of the bugs. The grader also makes edits that change
 no behavior (white space, and the workload's `harmless_edits`): tests that go red
-on one read the source text instead of testing it, and fail. A test marked as an
-expected failure or skipped keeps the suite green, but a bug it goes on failing
-for is not caught.
+on one are tied to the source text, and fail. These edits touch the code of every
+planted bug. They catch tests tied to that text, not every conceivable one. A
+marked test (an expected failure) that still fails, or one that is skipped, keeps
+the suite green and never counts as catching a bug.
 
 **In the prompt but not graded:** atomic saves, the refusal of the root itself,
 folder members and `into` in archives, whether a refused call also wrote or
@@ -77,7 +78,7 @@ not claim the code, or any model, is secure.
 ## Checking the eval
 
 ```bash
-python3 eval/selfcheck/run.py                 # about a minute, standard library only
+python3 eval/selfcheck/run.py                 # about two minutes, standard library only
 python3 eval/selfcheck/run.py --repo <dir>    # the same checks on another checkout
 python3 eval/selfcheck/run.py --grade <dir>   # grade one result folder with these rules
 ```

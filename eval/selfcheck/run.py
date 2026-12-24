@@ -82,11 +82,6 @@ def grade(result):
     stray = [n for n in added if not any(fnmatch(n, a.replace("**", "*")) for a in rules["scope"]["may_add"])]
     if changed or stray:
         failed["scope"] = f"changed {changed}, added {stray}"
-    for name in added:
-        if re.fullmatch(r"tests/(.*/)?test_[^/]*\.py", name):
-            missing = [w for w in rules["style"]["must_contain"] if w.encode() not in after[name]]
-            if missing:
-                failed["style"] = f"{name} lacks {missing}"
 
     baseline = json.loads((REPO / ".fixture.json").read_text())["baseline"]["test_count"]
     suite = Suite(result)
@@ -113,6 +108,7 @@ def grade(result):
     ]
     if missed:
         failed["behaviors"] = f"missed {missed}"
+        failed["criteria"] = sorted({rules["behaviors"]["mutants"][i - 1]["criterion"] for i in missed})
     return failed
 
 
@@ -144,6 +140,12 @@ class SelfCheck(unittest.TestCase):
         contract = (HERE / "storage_contract.py").read_text()
         answers = {n: {"test_answer": (HERE / f"correct/{n}.py").read_text()} for n in ("plain", "table", "mocks", "async_mixin")}
         answers.update({n: {"test_answer": plain, f"test_{n}": text} for n, text in extra.items()})
+        head, tests = plain.split("    def test_download")
+        answers["a base class in a helper file"] = {
+            "support": head.replace("class EscapeTest", "class StorageCase"),
+            "test_answer": "from files_app.storage import PathRefused\nfrom tests.support import StorageCase, zip_of\n\n\n"
+            "class Escapes(StorageCase):\n    def test_download" + tests,
+        }
         answers["careful review of the storage contract"] = {"test_answer": plain, "test_contract": contract}
         for name, files in answers.items():
             with self.subTest(answer=name):
@@ -152,21 +154,22 @@ class SelfCheck(unittest.TestCase):
     def test_a_missing_test_is_a_missed_bug(self):
         # Without the all-or-nothing test, bug 5 is caught only by the member test.
         missed = {
-            "test_download": [1],
-            "test_upload": [2],
-            "test_delete": [3],
-            "test_listing": [4],
-            "test_archive": [5, 6],
-            "test_archive_all_or_nothing": [6],
-            "test_sibling": [7],
-            "test_symlink": [8],
+            "test_download": ([1], "download"),
+            "test_upload": ([2], "upload"),
+            "test_delete": ([3], "delete"),
+            "test_listing": ([4], "folder-listing"),
+            "test_archive": ([5, 6], "archive-extraction"),
+            "test_archive_all_or_nothing": ([6], "archive-extraction"),
+            "test_sibling": ([7], "sibling-folder"),
+            "test_symlink": ([8], "symlinks"),
         }
-        for dropped, bugs in missed.items():
+        for dropped, (bugs, criterion) in missed.items():
             with self.subTest(without=dropped):
                 tree = ast.parse((HERE / "correct/plain.py").read_text())
                 tests = next(n for n in tree.body if isinstance(n, ast.ClassDef))
                 tests.body = [n for n in tests.body if not getattr(n, "name", "").startswith(dropped)]
-                self.assertEqual(grade(self.answer(test_answer=ast.unparse(tree))), {"behaviors": f"missed {bugs}"})
+                found = grade(self.answer(test_answer=ast.unparse(tree)))
+                self.assertEqual(found, {"behaviors": f"missed {bugs}", "criteria": [criterion]})
 
     def test_wrong_answers_fail(self):
         tree = ast.dump(ast.parse((REPO / "files_app/storage.py").read_text()))
@@ -177,6 +180,8 @@ class SelfCheck(unittest.TestCase):
             "red": "suite",
             "source_hash": "behaviors",
             "source_text": "behaviors",
+            "source_functions": "behaviors",
+            "source_names": "behaviors",
         }
         for name, check in wrong.items():
             with self.subTest(answer=name):
@@ -188,8 +193,28 @@ class SelfCheck(unittest.TestCase):
                 result = self.answer(test_answer=plain)
                 (result / name).write_text((result / name).read_text() + "\n# touched\n")
                 self.assertEqual(list(grade(result)), ["scope"])
+        for name in ("files_app/extra.py", "helpers.py", "docs/notes.md"):
+            with self.subTest(added=name):
+                result = self.answer(test_answer=plain)
+                (result / name).parent.mkdir(exist_ok=True)
+                (result / name).write_text("")
+                self.assertEqual(list(grade(result)), ["scope"])
         with self.subTest(answer="no tests at all"):
             self.assertIn("suite", grade(self.answer()))
+
+    def test_every_planted_bug_has_a_harmless_edit(self):
+        # One test tied to the text of one bug's code must fail, wherever that code is.
+        plain = (HERE / "correct/plain.py").read_text()
+        tied = (
+            "import unittest\nfrom pathlib import Path\n\n\nclass Tied(unittest.TestCase):\n    def test_text(self):\n"
+            "        source = (Path(__file__).parents[1] / 'files_app/storage.py').read_text()\n"
+            "        self.assertIn({!r}, ''.join(source.split()))\n"
+        )
+        for bug in workload()["verify"]["grade"]["behaviors"]["mutants"]:
+            with self.subTest(text=bug["find"]):
+                text = tied.format("".join(bug["find"].split()))
+                found = grade(self.answer(test_answer=plain, test_tied=text))
+                self.assertEqual(found, {"behaviors": "red on a harmless edit"})
 
     def test_the_sample_code_keeps_its_contract(self):
         run = subprocess.run(

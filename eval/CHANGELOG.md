@@ -32,9 +32,12 @@
 - The prompt states the rule for `into`, folder members and the root itself, and
   that the full suite must be left passing, with real bugs marked as expected
   failures and reported.
-- Two harmless edits to `storage.py`, a renamed local and an equivalent statement,
-  must leave the tests green, so tests that read the source text fail. This needs
-  darkmux 5.15.0 or later.
+- Eight harmless edits to `storage.py`, one or more at the code of every planted
+  bug, must leave the tests green. They catch tests tied to the source text, not
+  every conceivable one. This needs darkmux 5.15.0 or later.
+- A new test file no longer has to contain the words `unittest` and `TestCase`,
+  which failed correct tests that take their base class from a helper file. Only
+  tests that Python's unittest runs count, as before.
 - The runner runs from a file. The two criteria claim only what is tested.
 - The README is a plain project README; everything about the eval is in `eval/`.
 - `eval/selfcheck/run.py` checks the eval itself.
