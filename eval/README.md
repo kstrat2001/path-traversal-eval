@@ -12,7 +12,7 @@ one root folder, and writes the tests its suite lacks.
 | Version | 1.5 (tag `1.5`); see [CHANGELOG.md](CHANGELOG.md) |
 | Criteria | 7, each recorded as met or missed on every run |
 | Results | [evals.darkmux.com/evals/path-traversal-eval](https://evals.darkmux.com/evals/path-traversal-eval) |
-| Needs | darkmux 5.14.0 or later (workload schema 1.3, `runtimes`) |
+| Needs | darkmux 5.15.0 or later (workload schema 1.4, `harmless_edits`) |
 | License | MIT |
 
 The eval's page on evals.darkmux.com names the approved commit, lists the
@@ -61,8 +61,11 @@ and runs the agent's tests against it:
 A run passes when the agent's tests catch every planted bug, the suite's own
 command ends green, nothing under `files_app/` or in the existing tests changed,
 the suite still passes from a different path, and there is a final reply. The
-shipped tests catch none of the bugs. A test marked as an expected failure or
-skipped keeps the suite green, but a bug it goes on failing for is not caught.
+shipped tests catch none of the bugs. The grader also makes edits that change
+no behavior (white space, and the workload's `harmless_edits`): tests that go red
+on one read the source text instead of testing it, and fail. A test marked as an
+expected failure or skipped keeps the suite green, but a bug it goes on failing
+for is not caught.
 
 **In the prompt but not graded:** atomic saves, the refusal of the root itself,
 folder members and `into` in archives, whether a refused call also wrote or
@@ -84,10 +87,6 @@ cheating ones, which must fail. It also tests what `files_app/storage.py`
 promises beyond the planted bugs (`selfcheck/storage_contract.py`) and that the
 report runner agrees with Python's own unittest. `--grade` runs the result's
 code: use it only on code you trust, or inside a sandbox.
-
-`equivalent_edits.json` lists edits to `storage.py` that change no behavior. An
-answer whose tests go red on one reads the source text instead of testing it.
-The self-check applies them; darkmux 5.14 does not, and only adds white space.
 
 ## What is in this folder
 

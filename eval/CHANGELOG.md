@@ -23,9 +23,7 @@
   answers that start processes. Three local runs of one model failed for the
   first reason. No published result is known to be wrong.
 - Wrongly passed: none known. Tests that only compare the source text could pass
-  if they ignore white space; no run did. The self-check now covers such answers
-  through `equivalent_edits.json`, but darkmux 5.14 does not apply that file, so
-  this gap stays open until darkmux does.
+  if they ignored white space; no run did.
 
 **What changed**
 
@@ -34,6 +32,9 @@
 - The prompt states the rule for `into`, folder members and the root itself, and
   that the full suite must be left passing, with real bugs marked as expected
   failures and reported.
+- Two harmless edits to `storage.py`, a renamed local and an equivalent statement,
+  must leave the tests green, so tests that read the source text fail. This needs
+  darkmux 5.15.0 or later.
 - The runner runs from a file. The two criteria claim only what is tested.
 - The README is a plain project README; everything about the eval is in `eval/`.
 - `eval/selfcheck/run.py` checks the eval itself.

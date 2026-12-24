@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.3",
+  "schema_version": "1.4",
   "_comment": "The eval's own workload and grader: darkmux processes this eval, this folder defines it. `darkmux lab fixture register <this repo>`, then `darkmux lab run path-traversal -p <profile>`. No dependencies; the 9-test baseline runs in well under a second. Graded by verify.grade: every check quotes the prompt sentence it grades. Python's unittest writes no JUnit, so eval/build_workload.py embeds eval/tools/run_junit.py into the suite command (the grader runs it in a copy of the result, where eval/ does not exist). eval/README.md lists what the prompt says and nothing grades. Under Docker the sandbox and the grader run in the pinned Python 3.13 image (workload.image), not darkmux's default image; under a sandbox on the host (Seatbelt, Landlock) darkmux supplies Python 3.13 itself (workload.runtimes), first on PATH, or refuses the run. This folder is never copied into the model's sandbox.",
   "workload": {
     "id": "path-traversal",
@@ -109,6 +109,20 @@
               "find": "candidate = (self.root / name).resolve()",
               "replace": "candidate = Path(os.path.normpath(self.root / name))",
               "criterion": "symlinks"
+            }
+          ],
+          "harmless_edits": [
+            {
+              "description": "read_file renames its local and reaches safe_path through another",
+              "file": "files_app/storage.py",
+              "find": "        path = self.safe_path(name)\n        return path.read_bytes()",
+              "replace": "        check = self.safe_path\n        found = check(name)\n        return found.read_bytes()"
+            },
+            {
+              "description": "safe_path keeps the result of its comparison in a local first",
+              "file": "files_app/storage.py",
+              "find": "        if not candidate.is_relative_to(self.root):\n",
+              "replace": "        inside = candidate.is_relative_to(self.root)\n        if not inside:\n"
             }
           ]
         },

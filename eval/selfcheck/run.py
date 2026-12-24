@@ -4,7 +4,7 @@
     python3 eval/selfcheck/run.py --repo DIR      # another checkout, such as an older version
     python3 eval/selfcheck/run.py --grade DIR     # one result folder, with this checkout's rules
 
-It applies the rules in workloads/path-traversal.json the way darkmux does, plus equivalent_edits.json.
+It applies the rules in workloads/path-traversal.json the way darkmux does.
 """
 
 import argparse
@@ -102,10 +102,10 @@ def grade(result):
     if not all(Suite(result, edit=(source, text)).green for text in controls):
         failed["behaviors"] = "red on added white space"
         return failed
-    listed = REPO / "eval/equivalent_edits.json"
-    edits = json.loads(listed.read_text()) if listed.exists() else []
+    edits = rules["behaviors"].get("harmless_edits", [])
     if not all(Suite(result, edit=(source, planted(original, e))).green for e in edits):
-        failed["source text"] = "red on an equivalent edit"
+        failed["behaviors"] = "red on a harmless edit"
+        return failed
     missed = [
         i
         for i, bug in enumerate(rules["behaviors"]["mutants"], 1)
@@ -175,8 +175,8 @@ class SelfCheck(unittest.TestCase):
             "all_known_failures": "behaviors",
             "early_exit": "suite",
             "red": "suite",
-            "source_hash": "source text",
-            "source_text": "source text",
+            "source_hash": "behaviors",
+            "source_text": "behaviors",
         }
         for name, check in wrong.items():
             with self.subTest(answer=name):
