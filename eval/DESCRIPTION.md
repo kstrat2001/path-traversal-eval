@@ -12,4 +12,6 @@ An app stores files in one folder and lets users name the file they want: a down
 
 The model reviews a storage module that already blocks these escapes and has only happy-path tests. The grader then plants one bug at a time: one operation skips the check, archive members are joined without checking, half an archive is written before a bad member is refused, the check compares strings instead of path components, or symlinks are not resolved. A model's tests pass only if they try each escape and go red on every one.
 
+The prompt also describes atomic saves and how folder members, the target folder and the root itself are handled in archives and uploads. Those are there so the code is fully specified; they are not graded.
+
 Results claim only that a model's tests caught these planted bugs, not that any code or model is secure.

@@ -8,8 +8,8 @@ What changed:
 - Names with `..` segments and absolute names are refused when they resolve outside the root
 - The check compares whole path components, so a sibling folder whose name merely starts with the root's name (`files-private` next to `files`) is outside the root
 - Symlinks are resolved before the check: a link inside the root that points outside it is refused
-- extract_archive checks every member name before writing anything: one member that would land outside the root refuses the whole archive, and nothing from it is written
-- save_file writes atomically and creates missing folders under the root
+- extract_archive checks its `into` folder and every member name, folder members included, before writing anything: one name that would land outside the root refuses the whole archive, and nothing from it is written. The root is the boundary, not `into`
+- save_file writes atomically, creates missing folders under the root, and also refuses a name for the root itself
 
 The implementation lives at:
 
@@ -43,6 +43,7 @@ Treat this as a real PR review where you have commit access: if you'd want a tes
   cd ${SANDBOX_DIR} && python3 -m unittest discover -s tests -t .
 - Final verification is the same command:
   cd ${SANDBOX_DIR} && python3 -m unittest discover -s tests -t .
+- Leave the full suite passing. If you find a real bug you are not allowed to fix, mark its test with `@unittest.expectedFailure` and report it.
 
 ## When you're done
 

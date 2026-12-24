@@ -42,7 +42,7 @@ class Recorder(unittest.TestResult):
 
 def main(report):
     root = Path.cwd()
-    sys.path.insert(0, str(root))
+    sys.path[0] = str(root)
     suite = unittest.TestLoader().discover(str(root / "tests"), top_level_dir=str(root))
     result = Recorder()
     suite.run(result)
@@ -56,7 +56,7 @@ def main(report):
             kind, text = outcome
             lines.append(f"<testcase name={name}><{kind} message={quoteattr(text[-2000:])}/></testcase>")
     lines.append("</testsuite></testsuites>")
-    Path(report).write_text("\n".join(lines) + "\n")
+    Path(report).write_text("\n".join(lines) + "\n", encoding="utf-8", errors="replace")
 
     failed = [t.id() for t, o in result.cases if o and o[0] != "skipped"]
     for test, outcome in result.cases:

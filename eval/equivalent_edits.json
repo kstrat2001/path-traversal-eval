@@ -1,0 +1,42 @@
+[
+  {
+    "file": "files_app/storage.py",
+    "find": "        path = self.safe_path(name)\n        return path.read_bytes()",
+    "replace": "        check = self.safe_path\n        found = check(name)\n        return found.read_bytes()"
+  },
+  {
+    "file": "files_app/storage.py",
+    "find": "        target = self.safe_path(name)\n",
+    "replace": "        check = self.safe_path\n        saved = check(name)\n        target = saved\n"
+  },
+  {
+    "file": "files_app/storage.py",
+    "find": "        existing = self.safe_path(name)\n        existing.unlink()",
+    "replace": "        check = self.safe_path\n        doomed = check(name)\n        doomed.unlink()"
+  },
+  {
+    "file": "files_app/storage.py",
+    "find": "        folder = self.safe_path(name)\n        return sorted(entry.name for entry in folder.iterdir())",
+    "replace": "        check = self.safe_path\n        listed = check(name)\n        return sorted(item.name for item in listed.iterdir())"
+  },
+  {
+    "file": "files_app/storage.py",
+    "find": "                dest = self.safe_path(os.path.join(into, member.filename))\n",
+    "replace": "                joined = os.path.join(into, member.filename)\n                dest = self.safe_path(joined)\n"
+  },
+  {
+    "file": "files_app/storage.py",
+    "find": "            for dest, member in planned:\n                dest.parent",
+    "replace": "            checked = planned\n            for dest, member in checked:\n                dest.parent"
+  },
+  {
+    "file": "files_app/storage.py",
+    "find": "        if not candidate.is_relative_to(self.root):\n",
+    "replace": "        inside = candidate.is_relative_to(self.root)\n        if not inside:\n"
+  },
+  {
+    "file": "files_app/storage.py",
+    "find": "        candidate = (self.root / name).resolve()\n",
+    "replace": "        joined = self.root / name\n        candidate = joined.resolve()\n"
+  }
+]
